@@ -107,12 +107,14 @@ class MLP:
             eqm_list.append(eqm)
 
             
-            if epoch % 1000 == 0:
+            if epoch % 50 == 0:
                 print(f"epoca {epoch} - EQM = {eqm:.6f}")
             
             # critério de parada
-            if eqm < epsilon:
-                break
+            if epoch > 0:
+                variacao = abs(eqm_list[-1] - eqm_list[-2])
+                if variacao <= epsilon:
+                    break
                 
         return eqm_list, epoch + 1
 
