@@ -60,7 +60,6 @@ class MLP:
         self.learning_rate = learning_rate
 
     def forward(self, X):
-        #potencial de ativação da camada oculta usando produto escalar 
         z1 = np.dot(X, self.W1) + self.b1
         a1 = sigmoid(z1)
         z2 = np.dot(a1, self.W2) + self.b2
@@ -70,60 +69,60 @@ class MLP:
     def train(self, X, y, epsilon=1e-6, max_epochs=10000):
         eqm_list = []
         n_amostras = len(X)
+        eqm_anterior = float('inf')
         
         for epoch in range(max_epochs):
-            erro_quadratico_soma = 0
+            indices = np.arange(n_amostras)
+            np.random.shuffle(indices)
+            X_shuffled = X[indices]
+            y_shuffled = y[indices]
 
+            # 2. ATUALIZAÇÃO DOS PESOS (Amostra por Amostra)
             for i in range(n_amostras):
-                x_i = X[i:i+1] 
-                y_i = y[i:i+1]
+                x_i = X_shuffled[i:i+1] 
+                y_i = y_shuffled[i:i+1]
                 
-                #Forward
+                # Forward
                 z1 = np.dot(x_i, self.W1) + self.b1
-                a1 = sigmoid(z1) #ativação da camada oculta
+                a1 = sigmoid(z1)
                 z2 = np.dot(a1, self.W2) + self.b2
-                a2 = sigmoid(z2) #saida estimada atual
+                a2 = sigmoid(z2)
                 
-                # Cálculo do erro da amostra
+                # Erro da amostra para o Backpropagation
                 erro = y_i - a2
-                erro_quadratico_soma += np.sum(erro ** 2)
                 
-                #Backward
-                # calculo do gradiente local da saida
+                # Backward
                 delta_output = erro * sigmoid_deriv(a2)
                 
-                # gradiente da camada oculta
                 error_hidden = np.dot(delta_output, self.W2.T)
                 delta_hidden = error_hidden * sigmoid_deriv(a1)
                 
-                # atualiza os pesos e bias 
+                # Atualiza pesos e bias
                 self.W2 += self.learning_rate * np.dot(a1.T, delta_output)
                 self.b2 += self.learning_rate * np.sum(delta_output, axis=0)
                 self.W1 += self.learning_rate * np.dot(x_i.T, delta_hidden)
                 self.b1 += self.learning_rate * np.sum(delta_hidden, axis=0)
                 
-            # calculo do EQM 
-            eqm = erro_quadratico_soma / n_amostras
-            eqm_list.append(eqm)
+            todas_estimativas = self.forward(X)
+            
+            eqm_atual = np.mean((y - todas_estimativas) ** 2)
+            eqm_list.append(eqm_atual)
 
-            
             if epoch % 50 == 0:
-                print(f"epoca {epoch} - EQM = {eqm:.6f}")
+                print(f"epoca {epoch} - EQM = {eqm_atual:.8f}")
             
-            # critério de parada
-            if epoch > 0:
-                variacao = abs(eqm_list[-1] - eqm_list[-2])
-                if variacao <= epsilon:
-                    break
+            #criterio de parada baseado na variação do EQM entre épocas
+            variacao = abs(eqm_atual - eqm_anterior)
+            if variacao <= epsilon:
+                break
+                
+            
+            eqm_anterior = eqm_atual
                 
         return eqm_list, epoch + 1
 
     def predict(self, X):
         return self.forward(X)
-
-# -------------------------------
-# Funcoes de Metricas
-# -------------------------------
 
 
 def confusion_metrics(y_true, y_pred, tolerance=0.1):
@@ -191,11 +190,6 @@ def salvar_grafico_validacao(y_true, y_pred, output_path, titulo):
     plt.tight_layout()
     plt.savefig(output_path, dpi=300)
     plt.close()
-
-# -------------------------------
-# Execucao Principal
-# -------------------------------
-
 
 def main():
     X_train = dados_treinamento[:, :3]
